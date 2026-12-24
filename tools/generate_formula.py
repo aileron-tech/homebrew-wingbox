@@ -51,6 +51,7 @@ class Pinned:
 @dataclass(frozen=True)
 class Release:
     version: str
+    license_id: str
     wheel: Wheel
     dependencies: tuple[Pinned, ...]
 
@@ -130,7 +131,10 @@ def read_release(fetch: Fetch, version: str) -> Release:
             if not any(platform in wheel.filename or wheel.filename.endswith("-any.whl") for wheel in wheels):
                 raise MetadataError(f"{name} {pinned_version} has no {platform} wheel for Python {PYTHON}")
         dependencies.append(Pinned(name, pinned_version, wheels))
-    return Release(metadata["info"]["version"], own[0], tuple(dependencies))
+    license_id = metadata["info"]["license_expression"]
+    if not license_id or not re.fullmatch(r"[a-zA-Z0-9.-]+", license_id):
+        raise MetadataError("expected a single SPDX license identifier")
+    return Release(metadata["info"]["version"], license_id, own[0], tuple(dependencies))
 
 
 def requirements(release: Release) -> str:
@@ -152,7 +156,7 @@ class Wingbox < Formula
   url "{release.wheel.url}", using: :nounzip
   version "{release.version}"
   sha256 "{release.wheel.sha256}"
-  license "MIT"
+  license "{release.license_id}"
 
   depends_on "python@{PYTHON}"
 
